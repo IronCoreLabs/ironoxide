@@ -50,7 +50,9 @@ jobs:
         uses: IronCoreLabs/ironhide-actions/decrypt@v3
         with:
           keys: ${{ secrets.IRONHIDE_KEYS }}
-          input: tests/testkeys/iak-stage.pem.iron
+          input: |
+            tests/testkeys/iak-es256-stage.pem.iron
+            tests/testkeys/iak-es384-stage.pem.iron
       # Generate the Cargo.lock that will be used for the tests so we can upload it as an artifact
       - name: Generate lockfile
         run: cargo generate-lockfile
