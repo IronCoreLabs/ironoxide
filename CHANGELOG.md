@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.4.4
+
+- Accept ES384 JWTs in addition to ES256 and RS256.
+
 ## 4.4.3
 
 - Update recrypt to 0.17.

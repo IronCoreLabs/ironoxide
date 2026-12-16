@@ -363,7 +363,7 @@ pub struct JwtClaims {
 
 /// IronCore JWT.
 ///
-/// Must be either ES256 or RS256 and have a payload similar to [JwtClaims](struct.JwtClaims.html), but could be
+/// Must be ES256, ES384, or RS256 and have a payload similar to [JwtClaims](struct.JwtClaims.html), but could be
 /// generated from an external source.
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -406,7 +406,7 @@ impl Jwt {
             Err(error_message("kid"))
         } else {
             let alg = token_data.header.alg;
-            if alg == Algorithm::ES256 || alg == Algorithm::RS256 {
+            if matches!(alg, Algorithm::ES256 | Algorithm::ES384 | Algorithm::RS256) {
                 Ok(Jwt {
                     jwt: jwt.to_string(),
                     header: token_data.header,
@@ -415,7 +415,8 @@ impl Jwt {
             } else {
                 Err(IronOxideErr::ValidationError(
                     "jwt".to_string(),
-                    "Unsupported JWT algorithm. Supported algorithms: ES256 and RS256.".to_string(),
+                    "Unsupported JWT algorithm. Supported algorithms: ES256, ES384, and RS256."
+                        .to_string(),
                 ))
             }
         }
@@ -992,6 +993,27 @@ pub(crate) mod tests {
             "eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJhYmNBQkMwMTJfLiQjfEAvOjs9KyctZDEyMjZkMWItNGMzOS00OWRhLTkzM2MtNjQyZTIzYWMxOTQ1IiwicGlkIjo0MzgsInNpZCI6Imlyb25veGlkZS1kZXYxIiwia2lkIjo1OTMsImlhdCI6MTU5MTkwMTc0MCwiZXhwIjoxNTkxOTAxODYwfQ.wgs_tnh89SlKnIkoQHdlC0REjkxTl1P8qtDSQwWTFKwo8KQKXUQdpp4BfwqUqLcxA0BW6_XfVRlqMX5zcvCc6w",
         );
         assert!(jwt.is_ok())
+    }
+
+    #[test]
+    fn valid_jwt_es384_construction() {
+        // Same claims as valid_jwt_construction, signed with ES384.
+        let jwt = Jwt::try_from(
+            "eyJhbGciOiJFUzM4NCIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhYmNBQkMwMTJfLiQjfEAvOjs9KyctZDEyMjZkMWItNGMzOS00OWRhLTkzM2MtNjQyZTIzYWMxOTQ1IiwicGlkIjo0MzgsInNpZCI6Imlyb25veGlkZS1kZXYxIiwia2lkIjo1OTMsImlhdCI6MTU5MTkwMTc0MCwiZXhwIjoxNTkxOTAxODYwfQ.u0yHP5JoBKjrlTjQpTGHhoM_nbUOZtnt43jslbi0wBoGGzcUdo-owxkQIJxvLb4B_2lHvN3emXqqQuMtDalHiqicL-OqmlRQqtvXykjBASdu32EiDYVrO7gX6OAkSkIJ",
+        );
+        assert!(jwt.is_ok())
+    }
+
+    #[test]
+    fn invalid_jwt_unsupported_algorithm() {
+        // HS256, which the server can't verify since it has no shared secret with the client.
+        let jwt = Jwt::try_from(
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhYmNBQkMwMTJfLiQjfEAvOjs9KyctZDEyMjZkMWItNGMzOS00OWRhLTkzM2MtNjQyZTIzYWMxOTQ1IiwicGlkIjo0MzgsInNpZCI6Imlyb25veGlkZS1kZXYxIiwia2lkIjo1OTMsImlhdCI6MTU5MTkwMTc0MCwiZXhwIjoxNTkxOTAxODYwfQ.bWmQ8Kd1xQpQbmFQ3ZtZ1yC0tI1nCqBqsk9VrcQ8L1k",
+        );
+        assert_that!(
+            &jwt.unwrap_err(),
+            is_variant!(IronOxideErr::ValidationError)
+        );
     }
 
     #[test]

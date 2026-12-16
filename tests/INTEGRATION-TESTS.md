@@ -22,10 +22,19 @@ Integration tests run against IronCore environments require some test keys and c
 
 ### Running the Tests
 
-The environment you would like to test against is specified in the environment variable `IRONCORE_ENV`. This variable can be set to `stage` or `prod` - this will cause the tests to use one set of the pre-generated key and config files (i.e. iak-stage.pem and ironcore-config-stage.json). To test against these, run one of the following:
+The environment you would like to test against is specified in the environment variable `IRONCORE_ENV`. This variable can be set to `stage` or `prod` - this will cause the tests to use one set of the pre-generated key and config files (i.e. iak-es384-stage.pem and ironcore-config-es384-stage.json). To test against these, run one of the following:
 
 - Staging: `IRONCORE_ENV=stage cargo t`
 - Production: `IRONCORE_ENV=prod cargo t`
+
+### JWT algorithm
+
+`IRONCORE_JWT_ALG` is `ES256` or `ES384`, and defaults to `ES384`. ES256 needs a P-256 key and ES384 a P-384 one, each registered under its own Identity Assertion Key id, so the algorithm picks the filenames too:
+
+- `ES384`: `iak-es384-stage.pem` and `ironcore-config-es384-stage.json`
+- `ES256`: `iak-es256-stage.pem` and `ironcore-config-es256-stage.json`
+
+`IRONCORE_ENV=stage IRONCORE_JWT_ALG=ES256 cargo t`
 
 ## Testing against a different environment
 
@@ -33,7 +42,7 @@ IronOxide tests can be run against any other environment, with proper setup. To 
 
 ### Identity Assertion Key File
 
-An Identity Assertion Key file must be downloaded from the admin console interface immediately after creating a new Identity Assertion Key. It must be named `iak.pem` and placed in `./tests/testkeys/`.
+An Identity Assertion Key file must be downloaded from the admin console interface immediately after creating a new Identity Assertion Key. It must be named `iak-es384.pem`, or `iak-es256.pem` for a P-256 key, and placed in `./tests/testkeys/`.
 
 ### IronCore Config File
 
@@ -49,7 +58,7 @@ An IronCore Config file can be downloaded from the admin console on creation of 
 
 Note that case is significant for the key names.
 
-This file must be named `ironcore-config.json` and placed in `./tests/testkeys/`.
+This file must be named to match the key, `ironcore-config-es384.json` or `ironcore-config-es256.json`, and placed in `./tests/testkeys/`.
 
 ### Environment URL
 

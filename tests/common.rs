@@ -1,7 +1,8 @@
 use ironoxide::prelude::*;
+use jsonwebtoken::Algorithm;
 use lazy_static::*;
 use serde::Deserialize;
-use std::{convert::TryInto, default::Default};
+use std::{convert::TryInto, default::Default, path::PathBuf};
 use uuid::Uuid;
 
 pub const USER_PASSWORD: &str = "foo";
@@ -24,48 +25,45 @@ lazy_static! {
         _ => "-prod",
     }
     .to_string();
-    static ref KEYPATH: (String, std::path::PathBuf) = {
-        let mut path = std::env::current_dir().unwrap();
-        let filename = format!("iak{}.pem", *ENV);
-        path.push("tests");
-        path.push("testkeys");
-        path.push(filename.clone());
-        (filename, path)
-    };
-    static ref IRONCORE_CONFIG_PATH: (String, std::path::PathBuf) = {
-        let mut path = std::env::current_dir().unwrap();
-        let filename = format!("ironcore-config{}.json", *ENV);
-        path.push("tests");
-        path.push("testkeys");
-        path.push(filename.clone());
-        (filename, path)
+    pub static ref JWT_ALG: Algorithm = match std::env::var("IRONCORE_JWT_ALG") {
+        Ok(alg) => match alg.to_uppercase().as_ref() {
+            "ES256" => Algorithm::ES256,
+            "ES384" => Algorithm::ES384,
+            other => panic!("Unsupported IRONCORE_JWT_ALG '{other}'. Supported: ES256, ES384."),
+        },
+        _ => Algorithm::ES384,
     };
     static ref CONFIG: Config = {
-        use std::{fs::File, io::Read};
-        let mut file = File::open(IRONCORE_CONFIG_PATH.1.clone()).unwrap_or_else(|err| {
-            panic!(
-                "Failed to open config file ({}) with error '{}'",
-                IRONCORE_CONFIG_PATH.0, err
-            )
-        });
-        let mut json_config = String::new();
-        file.read_to_string(&mut json_config).unwrap_or_else(|err| {
-            panic!(
-                "Failed to read config file ({}) with error '{}'",
-                IRONCORE_CONFIG_PATH.0, err
-            )
+        let (filename, path) = testkey("ironcore-config", "json");
+        let json_config = std::fs::read_to_string(path).unwrap_or_else(|err| {
+            panic!("Failed to read config file ({filename}) with error '{err}'")
         });
         serde_json::from_str(&json_config).unwrap_or_else(|err| {
-            panic!(
-                "Failed to deserialize config file ({}) with error '{}'",
-                IRONCORE_CONFIG_PATH.0, err
-            )
+            panic!("Failed to deserialize config file ({filename}) with error '{err}'")
         })
     };
 }
 
+/// Each algorithm needs its own curve, and so its own key and `identityAssertionKeyId`.
+fn alg_infix() -> &'static str {
+    match *JWT_ALG {
+        Algorithm::ES384 => "-es384",
+        _ => "-es256",
+    }
+}
+
+/// Returns the filename alongside the path, for error messages.
+fn testkey(stem: &str, ext: &str) -> (String, PathBuf) {
+    let filename = format!("{}{}{}.{}", stem, alg_infix(), *ENV, ext);
+    let mut path = std::env::current_dir().unwrap();
+    path.push("tests");
+    path.push("testkeys");
+    path.push(&filename);
+    (filename, path)
+}
+
 pub fn gen_jwt(account_id: Option<&str>) -> (Jwt, String) {
-    use jsonwebtoken::{Algorithm, EncodingKey, Header};
+    use jsonwebtoken::{EncodingKey, Header};
     use std::time::{SystemTime, UNIX_EPOCH};
     let start = SystemTime::now();
     let iat_seconds = start
@@ -87,8 +85,10 @@ pub fn gen_jwt(account_id: Option<&str>) -> (Jwt, String) {
         prefixed_kid: None,
         prefixed_uid: None,
     };
-    let header = Header::new(Algorithm::ES256);
-    let pem = std::fs::read_to_string(&KEYPATH.1).expect("Failed to open PEM file.");
+    let header = Header::new(*JWT_ALG);
+    let (filename, path) = testkey("iak", "pem");
+    let pem = std::fs::read_to_string(path)
+        .unwrap_or_else(|err| panic!("Failed to read PEM file ({filename}) with error '{err}'"));
     let key = EncodingKey::from_ec_pem(pem.as_bytes()).expect("Invalid PEM file.");
     let jwt_str = jsonwebtoken::encode(&header, &my_claims, &key).expect("Failed to encode JWT.");
     let jwt = Jwt::new(&jwt_str).expect("Error creating IronCore JWT.");
